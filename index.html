@@ -1,0 +1,1165 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" translate="no">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="google" content="notranslate">
+    
+    <title>منظومة تقييم كفاءة الأداء المتقدمة</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- SheetJS for Excel -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    
+    <!-- Google Fonts: خطوط فخمة للطباعة (Cairo للرسميات، Aref Ruqaa للتوقيعات) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@400;700&family=Cairo:wght@400;600;700;800;900&family=Tajawal:wght@400;500;700;800;900&family=Amiri:wght@400;700&display=swap" rel="stylesheet">
+    
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { 
+                        sans: ['Tajawal', 'sans-serif'], 
+                        serif: ['Amiri', 'serif'],
+                        official: ['Cairo', 'sans-serif'],
+                        signature: ['"Aref Ruqaa"', 'serif'] /* خط التوقيعات */
+                    },
+                    colors: { primary: '#0f172a', secondary: '#2563eb', accent: '#f59e0b' }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body { background-color: #f1f5f9; overflow-x: hidden; } 
+        
+        /* ------------- هندسة الطباعة المعزولة كلياً ------------- */
+        @media screen {
+            #print-a4-container, #print-landscape-container { display: none !important; }
+        }
+
+        @media print {
+            body, html { background-color: white; margin: 0; padding: 0; }
+            #app-content, #modals, #toast-container, #multiYearModal, #settingsModal { display: none !important; }
+
+            #print-a4-container, #print-landscape-container { display: none !important; }
+
+            @page { margin: 5mm; }
+            @page portrait-page { size: A4 portrait; }
+            @page landscape-page { size: A4 landscape; }
+
+            body.print-a4 #print-a4-container { display: block !important; page: portrait-page; }
+            body.print-landscape #print-landscape-container { display: block !important; page: landscape-page; }
+
+            /* ورقة A4 التقرير الفردي المتمددة والمضبوطة */
+            .a4-page {
+                width: 100%;
+                height: 285mm; /* استغلال كامل الورقة وتفادي الصفحة الثانية */
+                box-sizing: border-box;
+                overflow: hidden;
+                font-family: 'Cairo', sans-serif !important;
+                position: relative;
+            }
+
+            /* تصميم البرواز الفخم */
+            .official-frame {
+                border: 3px solid #111827;
+                padding: 4px;
+                height: 100%;
+                box-sizing: border-box;
+            }
+            .official-frame-inner {
+                border: 1px solid #111827;
+                padding: 8px 12px; 
+                height: 100%;
+                box-sizing: border-box;
+                display: flex;
+                flex-direction: column;
+                position: relative;
+                z-index: 10;
+            }
+
+            /* العلامة المائية الشفافة في وسط الصفحة */
+            .watermark-bg {
+                position: absolute;
+                top: 50%;
+                left: 50%;
+                transform: translate(-50%, -50%);
+                opacity: 0.04;
+                z-index: 1;
+                pointer-events: none;
+                width: 500px;
+                height: 500px;
+                object-fit: contain;
+                filter: grayscale(100%);
+            }
+
+            /* الجداول الرسمية المحسنة */
+            .official-table { width: 100%; border-collapse: collapse; margin-bottom: 6px; border: 2px solid #111827; font-size: 14px;}
+            .official-table th, .official-table td {
+                border: 1px solid #111827;
+                padding: 4px 6px;
+                text-align: right;
+                -webkit-print-color-adjust: exact;
+                color-adjust: exact;
+                line-height: 1.4;
+            }
+            .bg-gray { background-color: #f8fafc !important; font-weight: 700; color: #0f172a;}
+            
+            .section-title {
+                background-color: #e2e8f0 !important;
+                border: 2px solid #111827;
+                padding: 3px 12px;
+                font-weight: 800;
+                font-size: 15px;
+                margin-top: 8px;
+                margin-bottom: 0;
+                border-bottom: none;
+                -webkit-print-color-adjust: exact;
+                color-adjust: exact;
+                color: #0f172a;
+            }
+
+            /* ورقة الكشف الأفقي */
+            .landscape-frame {
+                width: 100%;
+                background: white;
+                box-sizing: border-box;
+                font-family: 'Cairo', sans-serif !important;
+            }
+            
+            /* حل مشكلة اختفاء الخط السفلي للجدول في الصفحات المتعددة */
+            table { border-collapse: collapse; width: 100%; border: 2px solid #000; }
+            tr { page-break-inside: avoid; }
+            thead { display: table-header-group; }
+            tfoot { display: table-footer-group; }
+            td, th { border: 1px solid #000 !important; }
+        }
+
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        .dropdown:hover .dropdown-menu { display: block; }
+        .fade-in { animation: fadeIn 0.3s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body class="text-gray-800 antialiased font-sans notranslate">
+
+    <!-- Toast Notifications -->
+    <div id="toast-container" class="fixed top-5 left-5 z-[100] flex flex-col gap-2"></div>
+
+    <!-- واجهة المنظومة -->
+    <div id="app-content" class="min-h-screen flex flex-col relative">
+        
+        <!-- الهيدر المطور -->
+        <header class="bg-primary text-white shadow-xl relative z-20">
+            <div class="absolute inset-0 bg-gradient-to-r from-blue-900 to-primary opacity-70"></div>
+            <div class="container mx-auto flex flex-wrap justify-between items-center p-4 relative z-10 gap-4">
+                <div class="flex items-center gap-5">
+                    <div class="relative group cursor-pointer" title="تغيير الشعار">
+                        <div class="w-16 h-16 bg-white/10 backdrop-blur rounded-2xl border border-white/20 flex items-center justify-center p-1 overflow-hidden shadow-lg transition transform hover:scale-105">
+                            <img id="mainLogo" src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='45' fill='none' stroke='white' stroke-width='3'/><path d='M30 70 L50 30 L70 70 Z' fill='white'/></svg>" 
+                                 alt="الشعار" class="w-full h-full object-contain">
+                        </div>
+                        <div class="absolute inset-0 bg-black/60 rounded-2xl flex items-center justify-center opacity-0 group-hover:opacity-100 transition">
+                            <i class="fas fa-camera text-white"></i>
+                        </div>
+                        <input type="file" id="logoUpload" accept="image/*" class="absolute inset-0 opacity-0 cursor-pointer" onchange="updateLogo(event)">
+                    </div>
+                    
+                    <div>
+                        <h1 class="text-2xl font-black tracking-tight drop-shadow-md">منظومة تقييم كفاءة الأداء</h1>
+                        <p class="text-sm text-blue-200 font-bold mt-1 tracking-wide">
+                            <span id="header-control-name">وزارة التربية والتعليم</span> | 
+                            <span id="header-school-name" class="text-white/80">المؤسسة التعليمية</span>
+                        </p>
+                    </div>
+                </div>
+                
+                <div class="flex items-center gap-4">
+                    <!-- البحث الفوري -->
+                    <div class="relative hidden md:block">
+                        <i class="fas fa-search absolute right-3 top-2.5 text-blue-200"></i>
+                        <input type="text" id="searchInput" onkeyup="renderTable()" placeholder="بحث بالاسم، مالي، وطني..." class="bg-white/10 border border-white/20 text-white placeholder-blue-200 rounded-xl pr-9 pl-4 py-2 outline-none focus:bg-white/20 transition w-64 backdrop-blur-md font-medium">
+                    </div>
+
+                    <!-- إعدادات التوقيعات والختم -->
+                    <button onclick="openSettingsModal()" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/30 flex items-center justify-center transition shadow-lg text-sm font-bold" title="إعدادات المسميات والتوقيعات والختم">
+                        <i class="fas fa-stamp text-lg ml-2 text-yellow-300"></i> إعدادات التوقيع والختم
+                    </button>
+                    
+                    <!-- السنة النشطة -->
+                    <div class="bg-white/10 px-4 py-2 rounded-xl backdrop-blur-md border border-white/20 flex items-center shadow-inner">
+                        <i class="far fa-calendar-alt mr-2 text-blue-200"></i>
+                        <select id="yearSelect" class="bg-transparent text-white font-black outline-none cursor-pointer text-lg appearance-none text-center" onchange="changeGlobalYear()">
+                            <!-- سيتم تعبئة السنوات -->
+                        </select>
+                    </div>
+                </div>
+            </div>
+            <!-- شريط البحث للموبايل -->
+            <div class="md:hidden px-4 pb-4 relative z-10">
+                <input type="text" id="searchInputMobile" onkeyup="document.getElementById('searchInput').value=this.value; renderTable()" placeholder="بحث بالاسم، رقم مالي..." class="w-full bg-white/10 border border-white/20 text-white rounded-xl px-4 py-2 outline-none focus:bg-white/20 transition backdrop-blur-md">
+            </div>
+        </header>
+
+        <!-- شريط الأدوات المتقدم -->
+        <div class="container mx-auto px-4 mt-6">
+            <div class="bg-white rounded-2xl shadow-md shadow-slate-200/50 border border-slate-200 p-4 flex flex-wrap justify-between items-center gap-4 relative z-10">
+                <div class="flex flex-wrap gap-2">
+                    <button onclick="openModal()" class="bg-secondary hover:bg-blue-700 text-white px-5 py-2.5 rounded-xl font-bold transition shadow-lg shadow-blue-200 flex items-center gap-2">
+                        <i class="fas fa-user-plus text-lg"></i> إضافة موظف
+                    </button>
+                    
+                    <button onclick="openMultiYearModal()" class="bg-accent hover:bg-yellow-600 text-white px-5 py-2.5 rounded-xl font-bold transition shadow-lg shadow-yellow-200 flex items-center gap-2">
+                        <i class="fas fa-history text-lg"></i> تقارير لعدة سنوات
+                    </button>
+
+                    <div class="relative dropdown inline-block">
+                        <button class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2.5 rounded-xl font-bold transition shadow-lg shadow-indigo-200 flex items-center gap-2">
+                            <i class="fas fa-magic"></i> تعبئة ذكية للسنة الحالية <i class="fas fa-chevron-down text-xs ml-1"></i>
+                        </button>
+                        <ul class="dropdown-menu absolute hidden text-slate-700 pt-2 w-full z-50">
+                            <li class="bg-white border rounded-xl shadow-2xl overflow-hidden">
+                                <a class="hover:bg-blue-50 py-2.5 px-4 block border-b font-bold cursor-pointer text-green-700" onclick="bulkGradeCurrentYear('excellent')"><i class="fas fa-star text-xs ml-1"></i> ممتاز (85-100)</a>
+                                <a class="hover:bg-blue-50 py-2.5 px-4 block border-b font-bold cursor-pointer text-blue-700" onclick="bulkGradeCurrentYear('very_good')"><i class="fas fa-star-half-alt text-xs ml-1"></i> جيد جداً (75-84)</a>
+                                <a class="hover:bg-blue-50 py-2.5 px-4 block border-b font-bold cursor-pointer text-yellow-600" onclick="bulkGradeCurrentYear('good')"><i class="far fa-star text-xs ml-1"></i> جيد (65-74)</a>
+                                <a class="hover:bg-blue-50 py-2.5 px-4 block border-b font-bold cursor-pointer text-orange-600" onclick="bulkGradeCurrentYear('average')"><i class="far fa-circle text-xs ml-1"></i> متوسط (50-64)</a>
+                                <a class="hover:bg-blue-50 py-2.5 px-4 block font-bold cursor-pointer text-red-600" onclick="bulkGradeCurrentYear('weak')"><i class="fas fa-times-circle text-xs ml-1"></i> ضعيف (49 فأقل)</a>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+                
+                <div class="flex flex-wrap gap-2">
+                    <button onclick="downloadExcelTemplate()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl font-bold transition flex items-center gap-2 shadow-md">
+                        <i class="fas fa-file-download"></i> قالب إكسل
+                    </button>
+                    <label class="bg-teal-600 hover:bg-teal-700 text-white px-4 py-2 rounded-xl font-bold transition flex items-center gap-2 shadow-md cursor-pointer">
+                        <i class="fas fa-file-upload"></i> رفع إكسل
+                        <input type="file" id="excelUpload" accept=".xlsx, .xls" class="hidden" onchange="handleExcelUpload(event)">
+                    </label>
+                    <button onclick="triggerLandscapePrint()" class="bg-slate-800 hover:bg-black text-white px-5 py-2 rounded-xl font-bold transition flex items-center gap-2 shadow-lg">
+                        <i class="fas fa-print"></i> طباعة كشف <span id="btn-year-print" class="mx-1"></span>
+                    </button>
+                    <button onclick="clearAllData()" class="bg-red-50 hover:bg-red-100 text-red-600 px-4 py-2 rounded-xl font-bold transition flex items-center gap-2 border border-red-200 ml-2" title="مسح كل البيانات">
+                        <i class="fas fa-trash-alt"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- جدول البيانات -->
+        <div class="container mx-auto mt-6 flex-grow pb-10 px-4">
+            <div class="bg-white rounded-2xl shadow-xl shadow-slate-200/50 border border-slate-100 overflow-hidden relative">
+                <div class="overflow-x-auto max-h-[60vh] custom-scrollbar">
+                    <table class="w-full text-sm text-right relative">
+                        <thead class="bg-slate-50 text-slate-700 font-extrabold border-b sticky top-0 shadow-sm z-10">
+                            <tr>
+                                <th class="px-5 py-4 border-l border-slate-200">الاسم واللقب</th>
+                                <th class="px-5 py-4 border-l border-slate-200">الرقم المالي</th>
+                                <th class="px-5 py-4 border-l border-slate-200">الرقم الوطني</th>
+                                <th class="px-5 py-4 border-l border-slate-200">الوظيفة</th>
+                                <th class="px-3 py-4 border-l border-slate-200 text-center" title="أداء الواجب">أداء</th>
+                                <th class="px-3 py-4 border-l border-slate-200 text-center" title="المواظبة">مواظبة</th>
+                                <th class="px-3 py-4 border-l border-slate-200 text-center" title="الاستعداد">استعداد</th>
+                                <th class="px-3 py-4 border-l border-slate-200 text-center" title="العلاقات">علاقات</th>
+                                <th class="px-5 py-4 border-l border-slate-200 text-center bg-slate-100">المجموع</th>
+                                <th class="px-5 py-4 border-l border-slate-200 text-center">التقدير</th>
+                                <th class="px-5 py-4 text-center">الإجراءات</th>
+                            </tr>
+                        </thead>
+                        <tbody id="employeesTableBody" class="divide-y divide-slate-100 font-medium">
+                            <!-- سيتم تعبئته -->
+                        </tbody>
+                    </table>
+                </div>
+                <div id="emptyState" class="hidden flex flex-col items-center justify-center py-20 text-slate-400 bg-slate-50">
+                    <div class="w-24 h-24 bg-white rounded-full shadow-sm flex items-center justify-center mb-4">
+                        <i class="fas fa-folder-open text-5xl text-slate-300"></i>
+                    </div>
+                    <p class="text-2xl font-extrabold text-slate-600">لا يوجد موظفين لسنة <span id="emptyStateYear"></span></p>
+                    <p class="text-sm mt-2 text-slate-500">أضف موظفاً جديداً، أو ابحث في سنة أخرى</p>
+                </div>
+            </div>
+            
+            <div class="flex justify-between items-center mt-4">
+                <button onclick="generateDummyData()" class="text-sm text-purple-600 hover:text-purple-800 font-bold underline"><i class="fas fa-magic"></i> إضافة بيانات تجريبية (100 موظف)</button>
+                <div class="text-sm font-bold text-slate-500">
+                    إجمالي موظفي سنة <span id="totalCountYear"></span>: <span id="totalEmployeesCount" class="text-primary mx-1 text-lg">0</span> موظف
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- نافذة الإعدادات والختم -->
+    <div id="settingsModal" class="relative z-50 hidden no-print">
+        <div class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm transition-opacity"></div>
+        <div class="fixed inset-0 z-10 overflow-y-auto">
+            <div class="flex min-h-full items-center justify-center p-4 text-center fade-in">
+                <div class="relative transform overflow-hidden rounded-2xl bg-white text-right shadow-2xl transition-all w-full max-w-lg">
+                    <div class="bg-primary px-6 py-4 border-b flex justify-between items-center">
+                        <h3 class="text-xl font-bold text-white"><i class="fas fa-stamp ml-2 text-yellow-400"></i> إعدادات المنظومة والتوقيعات</h3>
+                        <button type="button" onclick="closeSettingsModal()" class="text-white/70 hover:text-white transition text-xl"><i class="fas fa-times"></i></button>
+                    </div>
+                    <div class="px-6 py-6 space-y-4 text-right">
+                        <div><label class="block text-sm font-bold text-slate-700 mb-1">اسم مراقبة التربية والتعليم</label><input type="text" id="setting_control" class="w-full border-2 border-slate-200 rounded-xl px-4 py-2 font-bold focus:border-secondary outline-none"></div>
+                        <div><label class="block text-sm font-bold text-slate-700 mb-1">اسم المؤسسة التعليمية</label><input type="text" id="setting_school" class="w-full border-2 border-slate-200 rounded-xl px-4 py-2 font-bold focus:border-secondary outline-none"></div>
+                        
+                        <div class="grid grid-cols-2 gap-4 border-t pt-4 mt-2">
+                            <div><label class="block text-sm font-bold text-slate-700 mb-1">اسم مدير المؤسسة</label><input type="text" id="setting_manager" class="w-full border-2 border-slate-200 rounded-xl px-4 py-2 font-bold focus:border-secondary outline-none"></div>
+                            <div><label class="block text-sm font-bold text-slate-700 mb-1">اسم مراقب التعليم</label><input type="text" id="setting_controller" class="w-full border-2 border-slate-200 rounded-xl px-4 py-2 font-bold focus:border-secondary outline-none"></div>
+                        </div>
+
+                        <!-- قسم إضافة الختم -->
+                        <div class="border-t pt-4 mt-2">
+                            <label class="block text-sm font-bold text-slate-700 mb-2"><i class="fas fa-file-signature text-secondary ml-1"></i> صورة الختم والتوقيع لمدير المؤسسة (اختياري)</label>
+                            <div class="flex items-center gap-4 bg-slate-50 p-3 rounded-xl border border-slate-200">
+                                <div class="w-16 h-16 bg-white border-2 border-dashed border-slate-300 rounded-lg flex items-center justify-center overflow-hidden relative">
+                                    <img id="sealPreview" src="" class="w-full h-full object-contain hidden" alt="الختم">
+                                    <i id="sealIcon" class="fas fa-stamp text-slate-300 text-2xl"></i>
+                                </div>
+                                <div class="flex-grow">
+                                    <label class="bg-blue-100 hover:bg-blue-200 text-blue-700 px-4 py-2 rounded-lg font-bold text-sm cursor-pointer transition block text-center border border-blue-200">
+                                        اختيار صورة الختم (PNG شفاف)
+                                        <input type="file" id="sealUpload" accept="image/png, image/jpeg" class="hidden" onchange="updateSeal(event)">
+                                    </label>
+                                </div>
+                                <button type="button" onclick="removeSeal()" class="w-10 h-10 bg-red-100 text-red-600 hover:bg-red-200 rounded-lg flex items-center justify-center transition border border-red-200" title="إزالة الختم">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </div>
+                            <p class="text-xs text-slate-500 mt-2">ملاحظة: سيتم طباعة الختم تلقائياً فوق اسم مدير المؤسسة في أسفل تقرير A4 ليمنح التقرير شكلاً حقيقياً.</p>
+                        </div>
+
+                    </div>
+                    <div class="bg-slate-50 px-6 py-4 flex flex-row-reverse border-t">
+                        <button onclick="saveSettings()" class="rounded-xl bg-secondary px-8 py-2 text-sm font-bold text-white shadow hover:bg-blue-700 transition">حفظ الإعدادات</button>
+                        <button onclick="closeSettingsModal()" class="ml-3 rounded-xl bg-white px-6 py-2 text-sm font-bold border hover:bg-slate-50 transition">إلغاء</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- نافذة تقارير لعدة سنوات (السفر عبر الزمن) -->
+    <div id="multiYearModal" class="relative z-50 hidden no-print">
+        <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-md transition-opacity"></div>
+        <div class="fixed inset-0 z-10 overflow-y-auto">
+            <div class="flex min-h-full items-center justify-center p-4 text-center fade-in">
+                <div class="relative transform overflow-hidden rounded-2xl bg-white text-right shadow-2xl transition-all w-full max-w-lg">
+                    <div class="bg-gradient-to-r from-accent to-yellow-600 px-6 py-4 border-b flex justify-between items-center">
+                        <h3 class="text-xl font-bold text-white drop-shadow"><i class="fas fa-history ml-2"></i> تجهيز تقارير لعدة سنوات</h3>
+                        <button type="button" onclick="closeMultiYearModal()" class="text-white/70 hover:text-white transition text-xl"><i class="fas fa-times"></i></button>
+                    </div>
+                    <div class="px-6 py-6 space-y-4">
+                        <div class="bg-yellow-50 p-3 rounded-xl border border-yellow-200 text-sm text-yellow-800 font-bold mb-2 leading-relaxed">
+                            <i class="fas fa-lightbulb ml-1"></i> ستقوم هذه الأداة بنسخ بيانات الموظف الأساسية للسنوات المختارة، ووضع درجات <span class="underline">متفاوتة عشوائياً</span> متوافقة مع التقييم المختار.
+                        </div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div><label class="block text-sm font-bold text-slate-700 mb-1">من سنة:</label><select id="my_fromYear" class="w-full border-2 border-slate-200 rounded-xl px-4 py-2 font-bold focus:border-accent outline-none"></select></div>
+                            <div><label class="block text-sm font-bold text-slate-700 mb-1">إلى سنة:</label><select id="my_toYear" class="w-full border-2 border-slate-200 rounded-xl px-4 py-2 font-bold focus:border-accent outline-none"></select></div>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-bold text-slate-700 mb-1">التقييم المستهدف:</label>
+                            <select id="my_grade" class="w-full border-2 border-slate-200 rounded-xl px-4 py-2 font-extrabold text-blue-700 focus:border-accent outline-none">
+                                <option value="excellent">ممتاز (85-100)</option><option value="very_good" selected>جيد جداً (75-84)</option>
+                                <option value="good">جيد (65-74)</option><option value="average">متوسط (50-64)</option><option value="weak">ضعيف (49 فأقل)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-bold text-slate-700 mb-1">تطبيق على:</label>
+                            <select id="my_target" class="w-full border-2 border-slate-200 rounded-xl px-4 py-2 font-bold focus:border-accent outline-none"><option value="all">جميع الموظفين (المسجلين في السنة الحالية)</option></select>
+                        </div>
+                    </div>
+                    <div class="bg-slate-50 px-6 py-4 flex flex-row-reverse border-t">
+                        <button onclick="executeMultiYear()" class="rounded-xl bg-accent px-8 py-2 text-sm font-bold text-white shadow-md hover:bg-yellow-600 transition flex items-center"><i class="fas fa-magic ml-2"></i> تنفيذ التوليد</button>
+                        <button onclick="closeMultiYearModal()" class="ml-3 rounded-xl bg-white px-6 py-2 text-sm font-bold text-slate-700 border hover:bg-slate-50 transition">إلغاء</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- نافذة إضافة/تعديل موظف -->
+    <div id="modals" class="relative z-50 hidden no-print">
+        <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-md transition-opacity"></div>
+        <div class="fixed inset-0 z-10 overflow-y-auto">
+            <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+                <div class="relative transform overflow-hidden rounded-2xl bg-white text-right shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-5xl fade-in">
+                    <div class="bg-gradient-to-r from-primary to-blue-900 px-6 py-4 flex justify-between items-center shadow-md">
+                        <h3 class="text-xl font-extrabold text-white" id="modalTitle"><i class="fas fa-user-edit ml-2"></i> بيانات الموظف</h3>
+                        <button type="button" onclick="closeModal()" class="text-white hover:text-red-300 transition text-2xl drop-shadow">&times;</button>
+                    </div>
+                    <form id="employeeForm" onsubmit="saveEmployee(event)" class="px-6 py-2 bg-slate-50 text-right">
+                        <input type="hidden" id="empId"><input type="hidden" id="empYear">
+                        <div class="max-h-[70vh] overflow-y-auto pr-2 pb-4 custom-scrollbar">
+                            <!-- القسم الأول -->
+                            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 mt-4">
+                                <h4 class="font-extrabold text-primary mb-4 flex items-center border-b pb-2"><span class="bg-blue-100 text-blue-800 w-6 h-6 rounded-full flex items-center justify-center text-xs ml-2">1</span> معلومات عامة</h4>
+                                <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                                    <div class="md:col-span-2 relative"><label class="block text-xs font-extrabold mb-1">الاسم واللقب *</label><input type="text" id="name" required class="w-full border-2 border-slate-200 rounded-xl px-3 py-2 focus:border-secondary outline-none font-bold"></div>
+                                    <div class="relative"><label class="block text-xs font-extrabold mb-1 text-blue-700">الرقم المالي *</label><input type="text" id="financialId" required class="w-full border-2 border-blue-200 bg-blue-50/50 rounded-xl px-3 py-2 focus:border-secondary outline-none font-extrabold text-blue-900 font-mono tracking-wider"></div>
+                                    <div class="relative"><label class="block text-xs font-extrabold mb-1">الرقم الوطني *</label><input type="text" id="nationalId" required class="w-full border-2 border-slate-200 rounded-xl px-3 py-2 focus:border-secondary outline-none font-bold font-mono"></div>
+                                    <div><label class="block text-xs font-extrabold mb-1">تاريخ الميلاد</label><input type="date" id="dob" class="w-full border-2 border-slate-200 rounded-xl px-3 py-2 outline-none font-medium"></div>
+                                    <div><label class="block text-xs font-extrabold mb-1">مكان الميلاد</label><input type="text" id="pob" class="w-full border-2 border-slate-200 rounded-xl px-3 py-2 outline-none font-medium"></div>
+                                    <div><label class="block text-xs font-extrabold mb-1">الجنسية</label><input type="text" id="nationality" value="ليبيا" class="w-full border-2 border-slate-200 rounded-xl px-3 py-2 outline-none font-medium"></div>
+                                    <div><label class="block text-xs font-extrabold mb-1">نوع التعيين</label><input type="text" id="appointType" value="تعيين" class="w-full border-2 border-slate-200 rounded-xl px-3 py-2 outline-none font-medium"></div>
+                                    <div class="md:col-span-2"><label class="block text-xs font-extrabold mb-1">المؤهل العلمي</label><input type="text" id="qualification" class="w-full border-2 border-slate-200 rounded-xl px-3 py-2 outline-none font-medium"></div>
+                                    <div class="md:col-span-2"><label class="block text-xs font-extrabold mb-1">التخصص</label><input type="text" id="specialization" class="w-full border-2 border-slate-200 rounded-xl px-3 py-2 outline-none font-medium"></div>
+                                    <div><label class="block text-xs font-extrabold mb-1">تاريخ الحصول عليه</label><input type="text" id="qualDate" placeholder="2005" class="w-full border-2 border-slate-200 rounded-xl px-3 py-2 outline-none font-medium"></div>
+                                    <div><label class="block text-xs font-extrabold mb-1">الوظيفة الحالية</label><input type="text" id="currentJob" class="w-full border-2 border-slate-200 rounded-xl px-3 py-2 outline-none font-medium"></div>
+                                    <div><label class="block text-xs font-extrabold mb-1">الدرجة</label><input type="text" id="grade" class="w-full border-2 border-slate-200 rounded-xl px-3 py-2 outline-none font-bold text-center"></div>
+                                    <div><label class="block text-xs font-extrabold mb-1">تاريخ الدرجة</label><input type="date" id="gradeDate" class="w-full border-2 border-slate-200 rounded-xl px-3 py-2 outline-none font-medium"></div>
+                                    <div class="md:col-span-4"><label class="block text-xs font-extrabold mb-1">مكان العمل الحالي</label><input type="text" id="workplace" class="w-full border-2 border-slate-200 rounded-xl px-3 py-2 outline-none font-medium"></div>
+                                </div>
+                            </div>
+                            <!-- القسم الثاني -->
+                            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 mt-4">
+                                <h4 class="font-extrabold text-primary mb-4 flex items-center border-b pb-2"><span class="bg-blue-100 text-blue-800 w-6 h-6 rounded-full flex items-center justify-center text-xs ml-2">2</span> عناصر التقييم</h4>
+                                <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                                    <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 text-center"><label class="block text-xs font-extrabold text-slate-600 mb-2">أداء الواجب (45)</label><input type="number" id="score1" min="0" max="45" value="0" class="w-full border-2 border-slate-300 rounded-lg px-2 py-2 text-center font-extrabold text-xl outline-none focus:border-secondary bg-white" oninput="calculateTotal()"></div>
+                                    <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 text-center"><label class="block text-xs font-extrabold text-slate-600 mb-2">المواظبة (25)</label><input type="number" id="score2" min="0" max="25" value="0" class="w-full border-2 border-slate-300 rounded-lg px-2 py-2 text-center font-extrabold text-xl outline-none focus:border-secondary bg-white" oninput="calculateTotal()"></div>
+                                    <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 text-center"><label class="block text-xs font-extrabold text-slate-600 mb-2">الاستعداد (15)</label><input type="number" id="score3" min="0" max="15" value="0" class="w-full border-2 border-slate-300 rounded-lg px-2 py-2 text-center font-extrabold text-xl outline-none focus:border-secondary bg-white" oninput="calculateTotal()"></div>
+                                    <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 text-center"><label class="block text-xs font-extrabold text-slate-600 mb-2">العلاقات (15)</label><input type="number" id="score4" min="0" max="15" value="0" class="w-full border-2 border-slate-300 rounded-lg px-2 py-2 text-center font-extrabold text-xl outline-none focus:border-secondary bg-white" oninput="calculateTotal()"></div>
+                                    <div class="md:col-span-4 mt-2 bg-gradient-to-l from-slate-800 to-slate-900 rounded-xl p-4 flex justify-between items-center shadow-lg text-white">
+                                        <span class="font-bold text-lg text-slate-300">المجموع: <span id="totalDisplay" class="text-3xl text-white font-extrabold mx-2 drop-shadow-md">0</span> / 100</span>
+                                        <span id="gradeDisplay" class="bg-slate-500/50 px-6 py-2 rounded-xl text-lg font-extrabold border border-white/20">ضعيف</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <!-- القسم الثالث -->
+                            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 mt-4">
+                                <h4 class="font-extrabold text-primary mb-4 flex items-center border-b pb-2"><span class="bg-blue-100 text-blue-800 w-6 h-6 rounded-full flex items-center justify-center text-xs ml-2">3</span> التوصيات</h4>
+                                <div class="grid grid-cols-1 gap-3">
+                                    <label class="flex items-center gap-3 cursor-pointer p-3 rounded-xl hover:bg-slate-50 border border-transparent hover:border-slate-200"><input type="checkbox" id="rec1" class="w-5 h-5 cursor-pointer accent-secondary"><span class="font-bold text-slate-700">التوصية بمنح مكافأة أو علاوة استثنائية</span></label>
+                                    <label class="flex items-center gap-3 cursor-pointer p-3 rounded-xl hover:bg-slate-50 border border-transparent hover:border-slate-200"><input type="checkbox" id="rec2" class="w-5 h-5 cursor-pointer accent-secondary"><span class="font-bold text-slate-700">ترشيحه للترقية لوظيفة من درجة أعلى</span></label>
+                                    <label class="flex items-center gap-3 cursor-pointer p-3 rounded-xl hover:bg-slate-50 border border-transparent hover:border-slate-200"><input type="checkbox" id="rec3" class="w-5 h-5 cursor-pointer accent-secondary"><span class="font-bold text-slate-700">حاجته إلى التدريب في مجالات تحددها الإدارة</span></label>
+                                    <label class="flex items-center gap-3 cursor-pointer p-3 rounded-xl hover:bg-slate-50 border border-transparent hover:border-slate-200"><input type="checkbox" id="rec4" class="w-5 h-5 cursor-pointer accent-secondary"><span class="font-bold text-slate-700">التوصية بنقله لوظيفة أخرى تتناسب مع قدراته</span></label>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="bg-white px-6 py-4 sm:flex sm:flex-row-reverse rounded-b-2xl border-t border-slate-200 -mx-6 mt-2 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)] relative z-10">
+                            <button type="submit" class="w-full sm:w-auto inline-flex justify-center rounded-xl bg-secondary px-8 py-2.5 text-sm font-extrabold text-white shadow-lg shadow-blue-200 hover:bg-blue-700 hover:-translate-y-0.5 transition-all sm:ml-3">حفظ بيانات الموظف</button>
+                            <button type="button" onclick="closeModal()" class="mt-3 sm:mt-0 w-full sm:w-auto inline-flex justify-center rounded-xl bg-white px-8 py-2.5 text-sm font-extrabold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 transition-all">إلغاء</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- حاويات الطباعة المخفية وتظهر عبر الـ CSS -->
+    <!-- ========================================== -->
+
+    <!-- 1. تقرير فردي A4 -->
+    <div id="print-a4-container">
+        <div class="a4-page">
+            <div class="official-frame">
+                <div class="official-frame-inner" id="a4-content">
+                    <!-- سيتم حقن المحتوى هنا -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. كشف أفقي -->
+    <div id="print-landscape-container">
+        <div class="landscape-frame text-black" id="landscape-content">
+            <!-- سيتم حقن المحتوى هنا -->
+        </div>
+    </div>
+
+    <!-- المنطق البرمجي (JavaScript) -->
+    <script>
+        let employees = [];
+        let currentYear = new Date().getFullYear();
+        let customLogoBase64 = null;
+        let customSealBase64 = null; 
+        let globalSettings = {
+            controlName: "مراقبة التربية والتعليم",
+            schoolName: "المؤسسة التعليمية",
+            managerName: "", controllerName: ""
+        };
+        const MAX_SCORES = { s1: 45, s2: 25, s3: 15, s4: 15 };
+
+        document.addEventListener('DOMContentLoaded', () => {
+            initYearsDropdowns();
+            loadSettings();
+            loadData();
+            loadLogo();
+            loadSeal(); 
+            
+            let dataModified = false;
+            employees.forEach(emp => { if(!emp.year) { emp.year = currentYear; dataModified = true; }});
+            if(dataModified) saveData();
+            
+            renderTable();
+            updateUIHeaders();
+        });
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const icon = type === 'success' ? '<i class="fas fa-check-circle text-green-500"></i>' : '<i class="fas fa-info-circle text-blue-500"></i>';
+            toast.className = `flex items-center gap-3 px-6 py-3 rounded-xl shadow-xl border bg-white border-slate-200 font-bold text-slate-700 fade-in`;
+            toast.innerHTML = `${icon} <span>${message}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0'; toast.style.transform = 'translateY(-10px)'; toast.style.transition = 'all 0.3s';
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        function loadSettings() { const saved = localStorage.getItem('kfaa_settings'); if(saved) globalSettings = JSON.parse(saved); }
+        function saveSettings() {
+            globalSettings.controlName = document.getElementById('setting_control').value || "مراقبة التربية والتعليم";
+            globalSettings.schoolName = document.getElementById('setting_school').value || "المؤسسة التعليمية";
+            globalSettings.managerName = document.getElementById('setting_manager').value;
+            globalSettings.controllerName = document.getElementById('setting_controller').value;
+            localStorage.setItem('kfaa_settings', JSON.stringify(globalSettings));
+            updateUIHeaders(); closeSettingsModal(); showToast('تم حفظ الإعدادات');
+        }
+        function updateUIHeaders() {
+            document.getElementById('header-control-name').textContent = globalSettings.controlName;
+            document.getElementById('header-school-name').textContent = globalSettings.schoolName;
+        }
+        function openSettingsModal() {
+            document.getElementById('setting_control').value = globalSettings.controlName;
+            document.getElementById('setting_school').value = globalSettings.schoolName;
+            document.getElementById('setting_manager').value = globalSettings.managerName;
+            document.getElementById('setting_controller').value = globalSettings.controllerName;
+            document.getElementById('settingsModal').classList.remove('hidden');
+        }
+        function closeSettingsModal() { document.getElementById('settingsModal').classList.add('hidden'); }
+
+        function loadLogo() {
+            const savedLogo = localStorage.getItem('kfaa_logo');
+            if (savedLogo) {
+                customLogoBase64 = savedLogo;
+                document.getElementById('mainLogo').src = savedLogo;
+            }
+        }
+        function updateLogo(event) {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    customLogoBase64 = e.target.result;
+                    localStorage.setItem('kfaa_logo', customLogoBase64);
+                    loadLogo(); showToast('تم تغيير الشعار');
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        function loadSeal() {
+            const savedSeal = localStorage.getItem('kfaa_seal');
+            const preview = document.getElementById('sealPreview');
+            const icon = document.getElementById('sealIcon');
+            if (savedSeal) {
+                customSealBase64 = savedSeal;
+                preview.src = savedSeal;
+                preview.classList.remove('hidden');
+                icon.classList.add('hidden');
+            } else {
+                customSealBase64 = null;
+                preview.classList.add('hidden');
+                icon.classList.remove('hidden');
+            }
+        }
+        function updateSeal(event) {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    customSealBase64 = e.target.result;
+                    localStorage.setItem('kfaa_seal', customSealBase64);
+                    loadSeal(); showToast('تم حفظ صورة الختم والتوقيع');
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+        function removeSeal() {
+            localStorage.removeItem('kfaa_seal');
+            loadSeal(); showToast('تم إزالة الختم', 'info');
+        }
+
+        function initYearsDropdowns() {
+            const select = document.getElementById('yearSelect');
+            const myFrom = document.getElementById('my_fromYear');
+            const myTo = document.getElementById('my_toYear');
+            
+            for(let y = 2000; y <= 2035; y++) {
+                let opt = document.createElement('option'); opt.value = y; opt.textContent = y; opt.className="bg-primary text-white";
+                if(y === currentYear) opt.selected = true; select.appendChild(opt);
+                let optFrom = document.createElement('option'); optFrom.value = y; optFrom.textContent = y;
+                if(y === currentYear - 4) optFrom.selected = true; myFrom.appendChild(optFrom);
+                let optTo = document.createElement('option'); optTo.value = y; optTo.textContent = y;
+                if(y === currentYear) optTo.selected = true; myTo.appendChild(optTo);
+            }
+        }
+        function changeGlobalYear() { 
+            currentYear = parseInt(document.getElementById('yearSelect').value); 
+            document.getElementById('searchInput').value = ''; 
+            renderTable(); 
+            showToast(`تم الانتقال لسنة ${currentYear}`, 'info');
+        }
+
+        function loadData() { const saved = localStorage.getItem('kfaa_employees'); if (saved) employees = JSON.parse(saved); }
+        function saveData() { localStorage.setItem('kfaa_employees', JSON.stringify(employees)); }
+
+        function getGradeInfo(total) {
+            total = parseFloat(total) || 0;
+            if (total >= 85) return { text: 'ممتاز', color: 'bg-green-500', tColor: 'text-green-700', bgLight: 'bg-green-50' };
+            if (total >= 75) return { text: 'جيد جدا', color: 'bg-blue-500', tColor: 'text-blue-700', bgLight: 'bg-blue-50' };
+            if (total >= 65) return { text: 'جيد', color: 'bg-yellow-500', tColor: 'text-yellow-700', bgLight: 'bg-yellow-50' };
+            if (total >= 50) return { text: 'متوسط', color: 'bg-orange-500', tColor: 'text-orange-700', bgLight: 'bg-orange-50' };
+            return { text: 'ضعيف', color: 'bg-red-500', tColor: 'text-red-700', bgLight: 'bg-red-50' };
+        }
+
+        function calculateTotal() {
+            let s1 = parseFloat(document.getElementById('score1').value) || 0, s2 = parseFloat(document.getElementById('score2').value) || 0, s3 = parseFloat(document.getElementById('score3').value) || 0, s4 = parseFloat(document.getElementById('score4').value) || 0;
+            if(s1 > MAX_SCORES.s1) s1 = MAX_SCORES.s1; document.getElementById('score1').value = s1;
+            if(s2 > MAX_SCORES.s2) s2 = MAX_SCORES.s2; document.getElementById('score2').value = s2;
+            if(s3 > MAX_SCORES.s3) s3 = MAX_SCORES.s3; document.getElementById('score3').value = s3;
+            if(s4 > MAX_SCORES.s4) s4 = MAX_SCORES.s4; document.getElementById('score4').value = s4;
+
+            const total = s1 + s2 + s3 + s4;
+            document.getElementById('totalDisplay').textContent = total;
+            const gradeInfo = getGradeInfo(total);
+            const gradeEl = document.getElementById('gradeDisplay');
+            gradeEl.textContent = gradeInfo.text;
+            gradeEl.className = `${gradeInfo.color} text-white px-6 py-2 rounded-xl text-lg font-extrabold border border-white/20 shadow-inner`;
+        }
+
+        function renderTable() {
+            const tbody = document.getElementById('employeesTableBody');
+            const emptyState = document.getElementById('emptyState');
+            const term = document.getElementById('searchInput').value.trim().toLowerCase();
+            
+            const filteredEmployees = employees.filter(emp => {
+                if(emp.year !== currentYear) return false;
+                if(!term) return true;
+                return (emp.name && emp.name.toLowerCase().includes(term)) || 
+                       (emp.nationalId && emp.nationalId.includes(term)) || 
+                       (emp.financialId && emp.financialId.includes(term));
+            });
+
+            document.getElementById('totalEmployeesCount').textContent = filteredEmployees.length;
+            document.getElementById('emptyStateYear').textContent = currentYear;
+            document.getElementById('totalCountYear').textContent = currentYear;
+            document.getElementById('btn-year-print').textContent = currentYear;
+            
+            tbody.innerHTML = '';
+            if (filteredEmployees.length === 0) { emptyState.classList.remove('hidden'); return; }
+            emptyState.classList.add('hidden');
+
+            filteredEmployees.forEach(emp => {
+                const gradeInfo = getGradeInfo(emp.totalScore);
+                const tr = document.createElement('tr');
+                tr.className = `hover:bg-slate-50 transition duration-150 ${gradeInfo.bgLight}`;
+                tr.innerHTML = `
+                    <td class="px-5 py-3 font-extrabold border-l border-slate-200 text-slate-800">${emp.name}</td>
+                    <td class="px-5 py-3 border-l border-slate-200 font-mono text-blue-700 font-extrabold tracking-wide">${emp.financialId || '-'}</td>
+                    <td class="px-5 py-3 border-l border-slate-200 font-mono text-slate-600">${emp.nationalId}</td>
+                    <td class="px-5 py-3 border-l border-slate-200 text-xs font-bold text-slate-600">${emp.currentJob}</td>
+                    <td class="px-3 py-3 border-l border-slate-200 text-center font-bold text-slate-700">${emp.score1}</td>
+                    <td class="px-3 py-3 border-l border-slate-200 text-center font-bold text-slate-700">${emp.score2}</td>
+                    <td class="px-3 py-3 border-l border-slate-200 text-center font-bold text-slate-700">${emp.score3}</td>
+                    <td class="px-3 py-3 border-l border-slate-200 text-center font-bold text-slate-700">${emp.score4}</td>
+                    <td class="px-5 py-3 border-l border-slate-200 text-center font-black bg-white/50 text-xl shadow-inner ${gradeInfo.tColor}">${emp.totalScore}</td>
+                    <td class="px-5 py-3 border-l border-slate-200 text-center"><span class="px-3 py-1.5 rounded-lg text-xs font-black shadow-sm text-white ${gradeInfo.color}">${gradeInfo.text}</span></td>
+                    <td class="px-5 py-3 text-center">
+                        <div class="flex items-center justify-center gap-2">
+                            <button onclick="editEmployee('${emp.id}')" class="w-8 h-8 flex items-center justify-center text-blue-600 hover:bg-blue-100 hover:text-blue-800 rounded-lg transition" title="تعديل"><i class="fas fa-pen"></i></button>
+                            <button onclick="printA4('${emp.id}')" class="w-8 h-8 flex items-center justify-center text-slate-700 hover:bg-slate-200 hover:text-black rounded-lg transition" title="طباعة A4"><i class="fas fa-print"></i></button>
+                            <button onclick="deleteEmployee('${emp.id}')" class="w-8 h-8 flex items-center justify-center text-red-500 hover:bg-red-100 hover:text-red-700 rounded-lg transition" title="حذف"><i class="fas fa-trash"></i></button>
+                        </div>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function openModal(id = null) {
+            document.getElementById('modals').classList.remove('hidden');
+            document.getElementById('employeeForm').reset();
+            
+            document.getElementById('empId').value = '';
+            document.getElementById('empYear').value = currentYear;
+            document.getElementById('nationality').value = 'ليبيا';
+            document.getElementById('appointType').value = 'تعيين';
+            document.getElementById('workplace').value = globalSettings.schoolName; 
+            
+            if (id) {
+                const emp = employees.find(e => e.id === id);
+                if (emp) {
+                    document.getElementById('empId').value = emp.id;
+                    document.getElementById('empYear').value = emp.year || currentYear;
+                    document.getElementById('name').value = emp.name || '';
+                    document.getElementById('financialId').value = emp.financialId || '';
+                    document.getElementById('nationalId').value = emp.nationalId || '';
+                    document.getElementById('dob').value = emp.dob || '';
+                    document.getElementById('pob').value = emp.pob || '';
+                    document.getElementById('nationality').value = emp.nationality || 'ليبيا';
+                    document.getElementById('appointType').value = emp.appointType || 'تعيين';
+                    document.getElementById('qualification').value = emp.qualification || '';
+                    document.getElementById('specialization').value = emp.specialization || '';
+                    document.getElementById('qualDate').value = emp.qualDate || '';
+                    document.getElementById('currentJob').value = emp.currentJob || '';
+                    document.getElementById('grade').value = emp.grade || '';
+                    document.getElementById('gradeDate').value = emp.gradeDate || '';
+                    document.getElementById('workplace').value = emp.workplace || '';
+                    
+                    document.getElementById('score1').value = emp.score1 || 0;
+                    document.getElementById('score2').value = emp.score2 || 0;
+                    document.getElementById('score3').value = emp.score3 || 0;
+                    document.getElementById('score4').value = emp.score4 || 0;
+                    
+                    document.getElementById('rec1').checked = emp.rec1 || false;
+                    document.getElementById('rec2').checked = emp.rec2 || false;
+                    document.getElementById('rec3').checked = emp.rec3 || false;
+                    document.getElementById('rec4').checked = emp.rec4 || false;
+                }
+            }
+            calculateTotal();
+        }
+
+        function closeModal() { document.getElementById('modals').classList.add('hidden'); }
+
+        function saveEmployee(e) {
+            e.preventDefault();
+            const s1 = parseFloat(document.getElementById('score1').value)||0, s2 = parseFloat(document.getElementById('score2').value)||0, s3 = parseFloat(document.getElementById('score3').value)||0, s4 = parseFloat(document.getElementById('score4').value)||0;
+
+            const empData = {
+                id: document.getElementById('empId').value || 'emp_' + Date.now(),
+                year: parseInt(document.getElementById('empYear').value) || currentYear,
+                name: document.getElementById('name').value, financialId: document.getElementById('financialId').value, nationalId: document.getElementById('nationalId').value,
+                nationality: document.getElementById('nationality').value, dob: document.getElementById('dob').value, pob: document.getElementById('pob').value,
+                qualification: document.getElementById('qualification').value, specialization: document.getElementById('specialization').value, qualDate: document.getElementById('qualDate').value, 
+                currentJob: document.getElementById('currentJob').value, grade: document.getElementById('grade').value, gradeDate: document.getElementById('gradeDate').value,
+                workplace: document.getElementById('workplace').value, appointType: document.getElementById('appointType').value,
+                score1: s1, score2: s2, score3: s3, score4: s4, totalScore: s1+s2+s3+s4,
+                rec1: document.getElementById('rec1').checked, rec2: document.getElementById('rec2').checked, rec3: document.getElementById('rec3').checked, rec4: document.getElementById('rec4').checked,
+            };
+
+            const existingIndex = employees.findIndex(e => e.id === empData.id);
+            if (existingIndex >= 0) employees[existingIndex] = empData; else employees.push(empData);
+            saveData(); renderTable(); closeModal(); showToast('تم الحفظ بنجاح');
+        }
+
+        function editEmployee(id) { openModal(id); }
+        function deleteEmployee(id) { if(confirm('هل أنت متأكد من الحذف؟')) { employees = employees.filter(e => e.id !== id); saveData(); renderTable(); showToast('تم الحذف'); } }
+        function clearAllData() { if(confirm('هل أنت متأكد من مسح كافة البيانات نهائياً؟')) { employees = []; saveData(); renderTable(); showToast('تم مسح المنظومة'); } }
+
+        function getRandomScoresForGrade(gradeType) {
+            let targetTotal = 0;
+            switch(gradeType) {
+                case 'excellent': targetTotal = Math.floor(Math.random() * (100 - 85 + 1)) + 85; break;
+                case 'very_good': targetTotal = Math.floor(Math.random() * (84 - 75 + 1)) + 75; break;
+                case 'good': targetTotal = Math.floor(Math.random() * (74 - 65 + 1)) + 65; break;
+                case 'average': targetTotal = Math.floor(Math.random() * (64 - 50 + 1)) + 50; break;
+                case 'weak': targetTotal = Math.floor(Math.random() * (49 - 30 + 1)) + 30; break;
+            }
+            let s1=0, s2=0, s3=0, s4=0, remaining = targetTotal;
+            if(targetTotal > 50) {
+                s1 = Math.floor(targetTotal * 0.40); remaining -= s1;
+                s2 = Math.floor(targetTotal * 0.20); remaining -= s2;
+                s3 = Math.floor(targetTotal * 0.12); remaining -= s3;
+                s4 = Math.floor(targetTotal * 0.12); remaining -= s4;
+            }
+            while(remaining > 0) {
+                let bucket = Math.floor(Math.random() * 4);
+                if(bucket === 0 && s1 < MAX_SCORES.s1) { s1++; remaining--; }
+                else if(bucket === 1 && s2 < MAX_SCORES.s2) { s2++; remaining--; }
+                else if(bucket === 2 && s3 < MAX_SCORES.s3) { s3++; remaining--; }
+                else if(bucket === 3 && s4 < MAX_SCORES.s4) { s4++; remaining--; }
+            }
+            return {s1, s2, s3, s4, total: targetTotal};
+        }
+
+        function bulkGradeCurrentYear(gradeType) {
+            let modified = 0;
+            employees.forEach(emp => {
+                if(emp.year === currentYear) {
+                    const sc = getRandomScoresForGrade(gradeType);
+                    emp.score1 = sc.s1; emp.score2 = sc.s2; emp.score3 = sc.s3; emp.score4 = sc.s4; emp.totalScore = sc.total;
+                    modified++;
+                }
+            });
+            if(modified > 0) { saveData(); renderTable(); showToast(`تم التقييم لـ ${modified} موظف بنجاح`); }
+            else { showToast("لا يوجد موظفين في هذه السنة لتقييمهم", "info"); }
+        }
+
+        function generateDummyData() {
+            const firstNames = ['محمد', 'أحمد', 'علي', 'عمر', 'خالد', 'محمود', 'سالم', 'طارق', 'فاطمة', 'عائشة', 'زينب', 'خديجة'];
+            const lastNames = ['الورفلي', 'المسماري', 'الزوي', 'المقرحي', 'العبيدي', 'الترهوني', 'الزنتاني', 'الهمالي'];
+            const jobs = ['معلم', 'إداري', 'أمين مالي', 'مدخل بيانات', 'أخصائي اجتماعي'];
+            
+            for(let i=0; i<100; i++) {
+                employees.push({
+                    id: 'emp_' + Date.now() + Math.random(),
+                    year: currentYear,
+                    name: firstNames[Math.floor(Math.random() * firstNames.length)] + ' ' + lastNames[Math.floor(Math.random() * lastNames.length)],
+                    financialId: Math.floor(100000 + Math.random() * 900000).toString(),
+                    nationalId: '1' + Math.floor(10000000000 + Math.random() * 90000000000),
+                    nationality: 'ليبيا', dob: `1980-01-01`, pob: 'بنغازي', qualification: 'بكالوريوس', specialization: 'عام', qualDate: '2005', 
+                    currentJob: jobs[Math.floor(Math.random() * jobs.length)], grade: '10', gradeDate: '2015-01-01', workplace: globalSettings.schoolName, appointType: 'تعيين',
+                    score1: 0, score2: 0, score3: 0, score4: 0, totalScore: 0, rec1: false, rec2: false, rec3: false, rec4: false
+                });
+            }
+            saveData(); renderTable(); showToast('تم توليد 100 موظف للسنة الحالية.');
+        }
+
+        function openMultiYearModal() {
+            const targetSelect = document.getElementById('my_target');
+            targetSelect.innerHTML = '<option value="all">جميع الموظفين (المسجلين في السنة الحالية)</option>';
+            const currentEmps = employees.filter(e => e.year === currentYear);
+            currentEmps.forEach(emp => {
+                let opt = document.createElement('option'); opt.value = emp.id; opt.textContent = emp.name; targetSelect.appendChild(opt);
+            });
+            if(currentEmps.length === 0) { showToast("عفواً، لا يوجد موظفون في السنة الحالية.", "info"); return; }
+            document.getElementById('multiYearModal').classList.remove('hidden');
+        }
+
+        function closeMultiYearModal() { document.getElementById('multiYearModal').classList.add('hidden'); }
+
+        function executeMultiYear() {
+            const fromYear = parseInt(document.getElementById('my_fromYear').value);
+            const toYear = parseInt(document.getElementById('my_toYear').value);
+            const target = document.getElementById('my_target').value;
+            const grade = document.getElementById('my_grade').value;
+
+            if(fromYear > toYear) { alert("سنة البداية يجب أن تكون أصغر من أو تساوي سنة النهاية!"); return; }
+
+            let templates = employees.filter(e => e.year === currentYear);
+            if(target !== 'all') { templates = templates.filter(e => e.id === target); }
+
+            let addedCount = 0;
+            for(let y = fromYear; y <= toYear; y++) {
+                templates.forEach(t => {
+                    let existingIdx = employees.findIndex(e => e.nationalId === t.nationalId && e.year === y);
+                    const sc = getRandomScoresForGrade(grade);
+                    if(existingIdx >= 0) {
+                        employees[existingIdx].score1 = sc.s1; employees[existingIdx].score2 = sc.s2; 
+                        employees[existingIdx].score3 = sc.s3; employees[existingIdx].score4 = sc.s4; 
+                        employees[existingIdx].totalScore = sc.total;
+                    } else {
+                        let newEmp = JSON.parse(JSON.stringify(t));
+                        newEmp.id = 'emp_' + Date.now() + Math.random();
+                        newEmp.year = y;
+                        newEmp.score1 = sc.s1; newEmp.score2 = sc.s2; newEmp.score3 = sc.s3; newEmp.score4 = sc.s4; newEmp.totalScore = sc.total;
+                        employees.push(newEmp);
+                        addedCount++;
+                    }
+                });
+            }
+            saveData(); renderTable(); closeMultiYearModal();
+            showToast(`تم التوليد بنجاح! راجع السنوات من القائمة العلوية.`);
+        }
+
+        // ==========================================
+        //  الطباعة الجمالية الفخمة A4
+        // ==========================================
+        function formatD(dateStr) { return (!dateStr || isNaN(new Date(dateStr).getTime())) ? (dateStr||'') : new Date(dateStr).toLocaleDateString('en-GB'); }
+
+        function printA4(id) {
+            const emp = employees.find(e => e.id === id);
+            if (!emp) return;
+
+            const printYear = emp.year || currentYear; 
+            const gradeInfo = getGradeInfo(emp.totalScore);
+            
+            const logoTop = customLogoBase64 ? `<img src="${customLogoBase64}" style="width:70px; height:70px; position:absolute; right:15px; top:15px; object-fit:contain;">` : '';
+            const watermark = customLogoBase64 ? `<img src="${customLogoBase64}" class="watermark-bg">` : '';
+            
+            // الختم والتوقيع (مائل للواقعية)
+            const sealImage = customSealBase64 ? `<img src="${customSealBase64}" style="width: 140px; height: 140px; object-fit: contain; position: absolute; top: -50px; left: 50%; transform: translateX(-50%) rotate(-10deg); opacity: 0.9; mix-blend-mode: multiply; pointer-events: none; z-index: 100;">` : '';
+
+            const content = `
+                ${watermark}
+                ${logoTop}
+                
+                <div style="position:absolute; left:15px; top:15px; border: 2px solid #0f172a; padding: 5px 15px; border-radius: 6px; font-weight: 800; font-family: 'Cairo', sans-serif; font-size: 15px; background-color: #f8fafc; box-shadow: 2px 2px 0px rgba(0,0,0,0.1);">
+                    الرقم المالي: <span style="font-size:18px; color: #2563eb;">${emp.financialId || '--------'}</span>
+                </div>
+
+                <div style="text-align: center; margin-bottom: 5px; font-weight: 800; color: #0f172a;">
+                    <div style="font-size: 18px; letter-spacing: 1px;">دولة ليبيا</div>
+                    <div style="font-size: 16px;">${globalSettings.controlName}</div>
+                    <h2 style="font-size: 24px; margin-top: 5px; border-bottom: 2px solid #0f172a; display: inline-block; padding-bottom: 3px;">تقرير كفاءة الموظف</h2>
+                </div>
+
+                <div style="display: flex; justify-content: space-between; font-weight: 700; margin-bottom: 8px; padding: 0 10px; font-size: 14px; color: #334155;">
+                    <div>للمدة التي تبدأ من : <span style="margin-right: 5px;">01/01/${printYear}</span></div>
+                    <div>وتنتهي في : <span style="margin-right: 5px;">31/12/${printYear}</span></div>
+                </div>
+
+                <div class="section-title">القسم الأول / معلومات عامة</div>
+                <table class="official-table">
+                    <tr>
+                        <td class="bg-gray" style="width: 16%;">الاسم واللقب</td>
+                        <td colspan="3" style="font-size:16px; font-weight:900; color:#1e3a8a;">${emp.name}</td>
+                        <td class="bg-gray" style="width: 16%;">الرقم الوطني</td>
+                        <td style="width: 25%; font-family: monospace; font-size:16px; font-weight:800; letter-spacing:1px;">${emp.nationalId}</td>
+                    </tr>
+                    <tr>
+                        <td class="bg-gray">تاريخ ومكان الميلاد</td>
+                        <td colspan="3" style="font-weight:600;">${formatD(emp.dob)} - ${emp.pob}</td>
+                        <td class="bg-gray">الجنسية</td>
+                        <td style="font-weight:600;">${emp.nationality}</td>
+                    </tr>
+                    <tr>
+                        <td class="bg-gray">المؤهل العلمي</td>
+                        <td style="width: 20%; font-weight:600;">${emp.qualification}</td>
+                        <td class="bg-gray" style="width: 10%;">التخصص</td>
+                        <td style="width: 20%; font-weight:600;">${emp.specialization}</td>
+                        <td class="bg-gray">سنة التخرج</td>
+                        <td style="font-weight:600;">${emp.qualDate}</td>
+                    </tr>
+                    <tr>
+                        <td class="bg-gray">الوظيفة الحالية</td>
+                        <td style="font-weight:800; color:#1e3a8a;">${emp.currentJob}</td>
+                        <td class="bg-gray">الدرجة</td>
+                        <td style="font-weight:800; font-size:16px; color:#1e3a8a;">${emp.grade}</td>
+                        <td class="bg-gray">تاريخ الدرجة</td>
+                        <td style="font-weight:600;">${formatD(emp.gradeDate)}</td>
+                    </tr>
+                    <tr>
+                        <td class="bg-gray">مكان العمل الحالي</td>
+                        <td colspan="3" style="font-weight:700;">${emp.workplace}</td>
+                        <td class="bg-gray">نوع التعيين</td>
+                        <td style="font-weight:600;">${emp.appointType}</td>
+                    </tr>
+                </table>
+
+                <div class="section-title">القسم الثاني / كفاءة الأداء والصفات الشخصية</div>
+                <div style="display:flex; border: 2px solid #111827; border-top: none;">
+                    <div style="width: 76%; border-left: 2px solid #111827;">
+                        <table style="width:100%; height:100%; border-collapse: collapse; text-align:right;">
+                            <tr class="bg-gray">
+                                <th style="border:1px solid #111827; border-top:none; border-right:none; padding:5px;">عناصر التقييم</th>
+                                <th style="border:1px solid #111827; border-top:none; padding:5px;">التفاصيل</th>
+                                <th style="border:1px solid #111827; border-top:none; padding:5px; text-align:center;">القصوى</th>
+                                <th style="border:1px solid #111827; border-top:none; border-left:none; padding:5px; text-align:center;">الممنوحة</th>
+                            </tr>
+                            <tr>
+                                <td style="border:1px solid #111827; border-right:none; padding:8px; font-weight:800; font-size:14px; color:#0f172a;">أداء الواجب</td>
+                                <td style="border:1px solid #111827; padding:8px; font-size:12px; font-weight:600; color:#334155;">كمية العمل، جودة العمل، استخدام الاجهزة، التنسيق</td>
+                                <td style="border:1px solid #111827; padding:8px; text-align:center; font-size:16px; font-weight:800;">45</td>
+                                <td style="border:1px solid #111827; border-left:none; padding:8px; text-align:center; font-weight:900; font-size:20px; color:#1e3a8a;">${emp.score1}</td>
+                            </tr>
+                            <tr>
+                                <td style="border:1px solid #111827; border-right:none; padding:8px; font-weight:800; font-size:14px; color:#0f172a;">المواظبة على العمل</td>
+                                <td style="border:1px solid #111827; padding:8px; font-size:12px; font-weight:600; color:#334155;">أوقات العمل الرسمي، احترام مواعيد العمل</td>
+                                <td style="border:1px solid #111827; padding:8px; text-align:center; font-size:16px; font-weight:800;">25</td>
+                                <td style="border:1px solid #111827; border-left:none; padding:8px; text-align:center; font-weight:900; font-size:20px; color:#1e3a8a;">${emp.score2}</td>
+                            </tr>
+                            <tr>
+                                <td style="border:1px solid #111827; border-right:none; padding:8px; font-weight:800; font-size:14px; color:#0f172a;">القدرة والاستعداد</td>
+                                <td style="border:1px solid #111827; padding:8px; font-size:12px; font-weight:600; color:#334155;">تحمل المسؤولية، الابتكار، حسن التصرف، الإشراف</td>
+                                <td style="border:1px solid #111827; padding:8px; text-align:center; font-size:16px; font-weight:800;">15</td>
+                                <td style="border:1px solid #111827; border-left:none; padding:8px; text-align:center; font-weight:900; font-size:20px; color:#1e3a8a;">${emp.score3}</td>
+                            </tr>
+                            <tr>
+                                <td style="border:1px solid #111827; border-right:none; padding:8px; font-weight:800; font-size:14px; color:#0f172a;">العلاقات الإنسانية</td>
+                                <td style="border:1px solid #111827; padding:8px; font-size:12px; font-weight:600; color:#334155;">العلاقات مع الزملاء والرؤساء والجمهور</td>
+                                <td style="border:1px solid #111827; padding:8px; text-align:center; font-size:16px; font-weight:800;">15</td>
+                                <td style="border:1px solid #111827; border-left:none; padding:8px; text-align:center; font-weight:900; font-size:20px; color:#1e3a8a;">${emp.score4}</td>
+                            </tr>
+                            <tr class="bg-gray">
+                                <td colspan="2" style="border:1px solid #111827; border-bottom:none; border-right:none; padding:10px; text-align:left; font-size:16px; font-weight:900;">المجموع الكلي والتقدير</td>
+                                <td style="border:1px solid #111827; border-bottom:none; padding:10px; text-align:center; font-size:20px; font-weight:900;">100</td>
+                                <td style="border:1px solid #111827; border-bottom:none; border-left:none; padding:10px; text-align:center; font-weight:900; font-size:26px;">${emp.totalScore} <br><span style="font-size:14px; font-weight:700; color:#475569;">(${gradeInfo.text})</span></td>
+                            </tr>
+                        </table>
+                    </div>
+                    <div style="width: 24%; padding: 8px; text-align: center; font-size: 13px; font-weight: 700; background-color: #f8fafc; display:flex; flex-direction:column; justify-content:center; color:#334155;">
+                        <div style="margin-bottom: 10px; text-decoration: underline; font-size:15px; font-weight:900; color:#0f172a;">مقياس الكفاءة</div>
+                        <div style="display:flex; justify-content:space-between; margin-bottom:6px; border-bottom:1px dashed #cbd5e1; padding-bottom:3px;"><span>ممتاز</span> <span>85 - 100</span></div>
+                        <div style="display:flex; justify-content:space-between; margin-bottom:6px; border-bottom:1px dashed #cbd5e1; padding-bottom:3px;"><span>جيد جدا</span> <span>75 - 84</span></div>
+                        <div style="display:flex; justify-content:space-between; margin-bottom:6px; border-bottom:1px dashed #cbd5e1; padding-bottom:3px;"><span>جيد</span> <span>65 - 74</span></div>
+                        <div style="display:flex; justify-content:space-between; margin-bottom:6px; border-bottom:1px dashed #cbd5e1; padding-bottom:3px;"><span>متوسط</span> <span>50 - 64</span></div>
+                        <div style="display:flex; justify-content:space-between;"><span>ضعيف</span> <span>49 فأقل</span></div>
+                    </div>
+                </div>
+
+                <div class="section-title">القسم الثالث : إبداء الرئيس رأيه صراحة في مرؤوسه</div>
+                <div style="border: 2px solid #111827; border-top: none; padding: 10px 15px; font-weight: 700; font-size: 15px; line-height: 1.8; color: #1e293b;">
+                    <div><span style="font-size:18px; vertical-align:middle; color:#0f172a;">${emp.rec1 ? '☑' : '☐'}</span> 1- التوصية بمنح مكافأة أو علاوة استثنائية وفقاً للقوانين.</div>
+                    <div><span style="font-size:18px; vertical-align:middle; color:#0f172a;">${emp.rec2 ? '☑' : '☐'}</span> 2- ترشيحه للترقية الى وظيفة من درجة اعلى.</div>
+                    <div><span style="font-size:18px; vertical-align:middle; color:#0f172a;">${emp.rec3 ? '☑' : '☐'}</span> 3- حاجته الى التدريب في مجالات تحديدها.</div>
+                    <div><span style="font-size:18px; vertical-align:middle; color:#0f172a;">${emp.rec4 ? '☑' : '☐'}</span> 4- التوصية بنقله الى وظيفة اخرى تتناسب مع قدراته وإمكانياته.</div>
+                </div>
+
+                <!-- التوقيعات تُدفع للأسفل بأمان وبخط الرقعة الفاخر -->
+                <div style="display: flex; justify-content: space-between; margin-top: auto; padding: 10px 40px 5px; font-weight: 800; font-size:16px;">
+                    <div style="text-align:center; position:relative;">
+                        <p>مدير المؤسسة / الرئيس المباشر</p>
+                        <p style="margin-top:5px; font-size:24px; font-family: 'Aref Ruqaa', serif; font-weight: 700; color:#0f172a;">${globalSettings.managerName || '................................'}</p>
+                        <div style="margin-top:5px; position:relative; width: 160px; margin-left: auto; margin-right: auto; border-top: 2px dotted #475569; padding-top:5px; font-size:13px; color:#64748b;">
+                            التوقيع والختم
+                            ${sealImage}
+                        </div>
+                    </div>
+                    <div style="text-align:center;">
+                        <p>مراقب التربية والتعليم</p>
+                        <p style="margin-top:5px; font-size:24px; font-family: 'Aref Ruqaa', serif; font-weight: 700; color:#0f172a;">${globalSettings.controllerName || '................................'}</p>
+                        <div style="margin-top:5px; width: 160px; margin-left: auto; margin-right: auto; border-top: 2px dotted #475569; padding-top:5px; font-size:13px; color:#64748b;">
+                            التوقيع
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            document.getElementById('a4-content').innerHTML = content;
+            
+            document.body.classList.remove('print-landscape');
+            document.body.classList.add('print-a4');
+            
+            const oldStyle = document.getElementById('page-orientation-style');
+            if (oldStyle) oldStyle.remove();
+            const style = document.createElement('style');
+            style.id = 'page-orientation-style';
+            style.innerHTML = '@media print { @page { size: A4 portrait; margin: 5mm; } }';
+            document.head.appendChild(style);
+
+            setTimeout(() => { window.print(); }, 100);
+        }
+
+        // الكشف الأفقي
+        function triggerLandscapePrint() {
+            const filtered = employees.filter(emp => emp.year === currentYear);
+            if(filtered.length === 0) { showToast(`لا توجد بيانات لسنة ${currentYear} لطباعتها!`, "info"); return; }
+            
+            let lsContent = `
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid #000; padding-bottom: 10px; margin-bottom: 15px;">
+                <img src="${customLogoBase64 || ''}" alt="logo" style="width: 70px; height: 70px; object-fit: contain; ${customLogoBase64 ? '' : 'display:none;'}">
+                <div style="text-align: center; flex-grow: 1;">
+                    <h2 style="font-size: 20px; font-weight: bold; margin:0;">دولة ليبيا - وزارة التربية والتعليم</h2>
+                    <h3 style="font-size: 16px; font-weight: bold; margin:5px 0 0 0;">كشف إجمالي بدرجات كفاءة الأداء لموظفي ${globalSettings.schoolName} لسنة ${currentYear}</h3>
+                </div>
+                <div style="width: 70px;"></div>
+            </div>
+            
+            <table style="width: 100%; text-align: center; border-collapse: collapse; border: 2px solid #000;">
+                <thead style="background-color: #e2e8f0 !important; -webkit-print-color-adjust: exact; color-adjust: exact;">
+                    <tr>
+                        <th style="padding: 6px; width: 30px;">ت</th>
+                        <th style="padding: 6px; font-size: 14px;">الاسم واللقب</th>
+                        <th style="padding: 6px; width: 90px;">الرقم المالي</th>
+                        <th style="padding: 6px; width: 110px;">الرقم الوطني</th>
+                        <th style="padding: 6px;">الوظيفة</th>
+                        <th style="padding: 6px; width: 50px;">أداء</th>
+                        <th style="padding: 6px; width: 50px;">مواظبة</th>
+                        <th style="padding: 6px; width: 50px;">استعداد</th>
+                        <th style="padding: 6px; width: 50px;">علاقات</th>
+                        <th style="padding: 6px; width: 70px; font-weight: bold; background-color: #cbd5e1 !important; -webkit-print-color-adjust: exact; color-adjust: exact;">المجموع</th>
+                        <th style="padding: 6px; width: 80px; font-weight: bold;">التقدير</th>
+                    </tr>
+                </thead>
+                <tbody>
+            `;
+
+            filtered.forEach((emp, index) => {
+                const gradeInfo = getGradeInfo(emp.totalScore);
+                lsContent += `
+                    <tr>
+                        <td style="border: 1px solid #000; padding: 6px;">${index + 1}</td>
+                        <td style="border: 1px solid #000; padding: 6px; font-weight:bold; font-size:15px;">${emp.name}</td>
+                        <td style="border: 1px solid #000; padding: 6px; font-family: monospace; font-weight:bold; font-size:15px;">${emp.financialId || '-'}</td>
+                        <td style="border: 1px solid #000; padding: 6px; font-family: monospace; font-size:14px;">${emp.nationalId}</td>
+                        <td style="border: 1px solid #000; padding: 6px; font-weight:bold; font-size:13px;">${emp.currentJob}</td>
+                        <td style="border: 1px solid #000; padding: 6px; font-weight:bold;">${emp.score1}</td>
+                        <td style="border: 1px solid #000; padding: 6px; font-weight:bold;">${emp.score2}</td>
+                        <td style="border: 1px solid #000; padding: 6px; font-weight:bold;">${emp.score3}</td>
+                        <td style="border: 1px solid #000; padding: 6px; font-weight:bold;">${emp.score4}</td>
+                        <td style="border: 1px solid #000; padding: 6px; font-weight:bold; background-color: #f1f5f9; font-size:17px; color:#1e3a8a;">${emp.totalScore}</td>
+                        <td style="border: 1px solid #000; padding: 6px; font-weight:bold; font-size:16px;">${gradeInfo.text}</td>
+                    </tr>
+                `;
+            });
+
+            lsContent += `
+                </tbody>
+            </table>
+            
+            <div style="display: flex; justify-content: space-around; font-weight: bold; font-size: 16px; margin-top: 30px;">
+                <div style="text-align: center;">
+                    <p>مدير المؤسسة / الرئيس المباشر</p>
+                    <p style="margin-top: 10px; font-size: 24px; font-family: 'Aref Ruqaa', serif; font-weight: 700; color: #000;">${globalSettings.managerName || "................................"}</p>
+                    <p style="margin-top: 10px; border-top: 2px dotted #000; padding-top: 5px; width: 200px; margin-left: auto; margin-right: auto;">التوقيع</p>
+                </div>
+                <div style="text-align: center;">
+                    <p>مراقب التربية والتعليم</p>
+                    <p style="margin-top: 10px; font-size: 24px; font-family: 'Aref Ruqaa', serif; font-weight: 700; color: #000;">${globalSettings.controllerName || "................................"}</p>
+                    <p style="margin-top: 10px; border-top: 2px dotted #000; padding-top: 5px; width: 200px; margin-left: auto; margin-right: auto;">التوقيع</p>
+                </div>
+            </div>
+            `;
+
+            document.getElementById('landscape-content').innerHTML = lsContent;
+
+            document.body.classList.remove('print-a4');
+            document.body.classList.add('print-landscape');
+
+            const oldStyle = document.getElementById('page-orientation-style');
+            if (oldStyle) oldStyle.remove();
+            const style = document.createElement('style');
+            style.id = 'page-orientation-style';
+            style.innerHTML = '@media print { @page { size: A4 landscape; margin: 8mm; } }';
+            document.head.appendChild(style);
+
+            setTimeout(() => { window.print(); }, 100);
+        }
+
+        function handleExcelUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const data = new Uint8Array(e.target.result);
+                const workbook = XLSX.read(data, {type: 'array'});
+                const json = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]]);
+                let added = 0;
+                json.forEach(row => {
+                    if (row['الاسم واللقب']) {
+                        let s1 = parseFloat(row['أداء الواجب (45)']) || 0, s2 = parseFloat(row['المواظبة (25)']) || 0, s3 = parseFloat(row['الاستعداد (15)']) || 0, s4 = parseFloat(row['العلاقات (15)']) || 0;
+                        employees.push({
+                            id: 'emp_' + Date.now() + Math.random().toString(36).substr(2, 5),
+                            year: currentYear,
+                            name: row['الاسم واللقب'], financialId: row['الرقم المالي'] || '', nationalId: row['الرقم الوطني'] || '',
+                            score1: s1, score2: s2, score3: s3, score4: s4, totalScore: s1+s2+s3+s4,
+                            nationality: 'ليبيا', appointType: 'تعيين', currentJob: row['الوظيفة'] || '', workplace: globalSettings.schoolName
+                        });
+                        added++;
+                    }
+                });
+                if(added > 0) { saveData(); renderTable(); showToast(`تم استيراد ${added} موظف بنجاح.`); }
+                document.getElementById('excelUpload').value = '';
+            };
+            reader.readAsArrayBuffer(file);
+        }
+        
+        function downloadExcelTemplate() {
+            const data = [{'الاسم واللقب':'', 'الرقم المالي':'', 'الرقم الوطني':'', 'الوظيفة':'', 'أداء الواجب (45)':'', 'المواظبة (25)':'', 'الاستعداد (15)':'', 'العلاقات (15)':''}];
+            const ws = XLSX.utils.json_to_sheet(data);
+            ws['!dir'] = 'rtl';
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "البيانات");
+            XLSX.writeFile(wb, "نموذج_إدخال_البيانات.xlsx");
+        }
+    </script>
+</body>
+</html>
